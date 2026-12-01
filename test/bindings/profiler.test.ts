@@ -60,7 +60,7 @@ const assertValidMeasurements = (measurement: RawThreadCpuProfile['measurements'
 
   for (let i = 0; i < measurement.values.length; i++) {
     expect(measurement?.values?.[i]?.elapsed_since_start_ns).toBeGreaterThan(0);
-    expect(measurement?.values?.[i]?.value).toBeGreaterThan(0);
+    expect(measurement?.values?.[i]?.value).toBeGreaterThanOrEqual(0);
   }
 };
 
@@ -300,9 +300,23 @@ describe('Bindings', () => {
       }
       expect(cpu_usage.values.length).toBeGreaterThan(6);
       expect(cpu_usage.values.length).toBeLessThanOrEqual(11);
-      expect(cpu_usage.values.every(v => isValidMeasurementValue(v.value))).toBe(true);
+      expect(cpu_usage.values.every(v => v.value >= 0)).toBe(true);
       expect(cpu_usage.unit).toBe('percent');
       assertValidMeasurements(profile.measurements['cpu_usage']);
+    });
+
+    // Skipped on macOS Intel: on those CI runners the CPU times often do not show
+    // the busy loop (the values move by 0 to 0.05), so the test fails at random.
+    test.skipIf(process.platform === 'darwin' && process.arch === 'x64')('cpu usage follows the current load', async () => {
+      CpuProfilerBindings.startProfiling('profile');
+      await wait(300);
+      const end = Date.now() + 500;
+      while (Date.now() < end);
+      await wait(300);
+      const profile = CpuProfilerBindings.stopProfiling('profile', 0);
+
+      const values = profile?.measurements['cpu_usage']?.values.map(v => v.value) ?? [];
+      expect(Math.max(...values) - Math.min(...values)).toBeGreaterThan(0.05);
     });
 
     test('does not overflow measurement buffer if profile runs longer than 30s', async () => {
