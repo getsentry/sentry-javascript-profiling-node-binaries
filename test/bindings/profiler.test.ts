@@ -305,7 +305,9 @@ describe('Bindings', () => {
       assertValidMeasurements(profile.measurements['cpu_usage']);
     });
 
-    test('cpu usage follows the current load', async () => {
+    // Skipped on macOS Intel: on those CI runners the CPU times often do not show
+    // the busy loop (the values move by 0 to 0.05), so the test fails at random.
+    test.skipIf(process.platform === 'darwin' && process.arch === 'x64')('cpu usage follows the current load', async () => {
       CpuProfilerBindings.startProfiling('profile');
       await wait(300);
       const end = Date.now() + 500;
