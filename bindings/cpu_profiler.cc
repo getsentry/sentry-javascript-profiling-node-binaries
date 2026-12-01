@@ -84,6 +84,9 @@ private:
   v8::Isolate *isolate;
   v8::HeapStatistics heap_stats;
   uv_cpu_info_t cpu_stats;
+  // CPU times of the previous tick. The rate is the change between two ticks.
+  uint64_t prev_cpu_total = 0;
+  uint64_t prev_cpu_idle = 0;
 
 public:
   MeasurementsTicker(uv_loop_t *loop)
@@ -145,6 +148,7 @@ void MeasurementsTicker::add_heap_listener(
   heap_listeners.emplace(profile_id, cb);
 
   if (listener_count() == 1) {
+    prev_cpu_total = 0;
     uv_timer_set_repeat(timer, period_ms);
     uv_timer_start(timer, ticker, 0, period_ms);
   }
@@ -215,8 +219,19 @@ void MeasurementsTicker::cpu_callback() {
   uv_free_cpu_info(cpu, count);
 #endif
 
+  uint64_t total_delta = total - prev_cpu_total;
+  uint64_t idle_delta = idle_total - prev_cpu_idle;
+  bool first_tick = prev_cpu_total == 0;
+
+  prev_cpu_total = total;
+  prev_cpu_idle = idle_total;
+
+  if (first_tick || total_delta == 0) {
+    return;
+  }
+
   uint64_t ts = uv_hrtime();
-  double rate = 1.0 - static_cast<double>(idle_total) / total;
+  double rate = 1.0 - static_cast<double>(idle_delta) / total_delta;
 
   if (rate < 0.0 || isinf(rate) || isnan(rate)) {
     rate = 0.0;
@@ -247,6 +262,7 @@ void MeasurementsTicker::add_cpu_listener(
   cpu_listeners.emplace(profile_id, cb);
 
   if (listener_count() == 1) {
+    prev_cpu_total = 0;
     uv_timer_set_repeat(timer, period_ms);
     uv_timer_start(timer, ticker, 0, period_ms);
   }
