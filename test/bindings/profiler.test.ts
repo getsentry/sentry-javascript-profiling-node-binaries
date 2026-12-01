@@ -305,6 +305,18 @@ describe('Bindings', () => {
       assertValidMeasurements(profile.measurements['cpu_usage']);
     });
 
+    test('cpu usage follows the current load', async () => {
+      CpuProfilerBindings.startProfiling('profile');
+      await wait(300);
+      const end = Date.now() + 500;
+      while (Date.now() < end);
+      await wait(300);
+      const profile = CpuProfilerBindings.stopProfiling('profile', 0);
+
+      const values = profile?.measurements['cpu_usage']?.values.map(v => v.value) ?? [];
+      expect(Math.max(...values) - Math.min(...values)).toBeGreaterThan(0.05);
+    });
+
     test('does not overflow measurement buffer if profile runs longer than 30s', async () => {
       CpuProfilerBindings.startProfiling('profile');
       await wait(35000);
