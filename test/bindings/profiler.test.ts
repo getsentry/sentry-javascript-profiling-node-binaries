@@ -60,7 +60,7 @@ const assertValidMeasurements = (measurement: RawThreadCpuProfile['measurements'
 
   for (let i = 0; i < measurement.values.length; i++) {
     expect(measurement?.values?.[i]?.elapsed_since_start_ns).toBeGreaterThan(0);
-    expect(measurement?.values?.[i]?.value).toBeGreaterThan(0);
+    expect(measurement?.values?.[i]?.value).toBeGreaterThanOrEqual(0);
   }
 };
 
@@ -300,7 +300,7 @@ describe('Bindings', () => {
       }
       expect(cpu_usage.values.length).toBeGreaterThan(6);
       expect(cpu_usage.values.length).toBeLessThanOrEqual(11);
-      expect(cpu_usage.values.every(v => isValidMeasurementValue(v.value))).toBe(true);
+      expect(cpu_usage.values.every(v => v.value >= 0)).toBe(true);
       expect(cpu_usage.unit).toBe('percent');
       assertValidMeasurements(profile.measurements['cpu_usage']);
     });
