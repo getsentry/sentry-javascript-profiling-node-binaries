@@ -1,3 +1,9 @@
+## 2.4.6
+
+### Bug Fixes 🐛
+
+- Measure CPU usage between ticks, not since boot by @andreiborza and @claude in [#47](https://github.com/getsentry/sentry-javascript-profiling-node-binaries/pull/47)
+
 ## 2.4.5
 
 ### Bug Fixes 🐛
