@@ -1,3 +1,18 @@
+## 2.4.5
+
+### Bug Fixes 🐛
+
+- Do not call uv_cpu_info() for the CPU usage measurement on Linux by @andreiborza and @claude in [#45](https://github.com/getsentry/sentry-javascript-profiling-node-binaries/pull/45)
+
+### Documentation 📚
+
+- Use dark-mode-aware Sentry logo in READMEs by @szokeasaurusrex with @sentry-junior in [#43](https://github.com/getsentry/sentry-javascript-profiling-node-binaries/pull/43)
+
+### Internal Changes 🔧
+
+- (node) Bump Node to 24.22.1 by @geoffg-sentry with @sentry-junior in [#42](https://github.com/getsentry/sentry-javascript-profiling-node-binaries/pull/42)
+- (release) Bump craft to 3.9.0 and update config by @BYK with @sentry-junior in [#44](https://github.com/getsentry/sentry-javascript-profiling-node-binaries/pull/44)
+
 ## 2.4.4
 
 ### Bug Fixes 🐛
