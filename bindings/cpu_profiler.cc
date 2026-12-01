@@ -162,6 +162,32 @@ void MeasurementsTicker::remove_heap_listener(
 
 // CPU tickers
 void MeasurementsTicker::cpu_callback() {
+  uint64_t total = 0;
+  uint64_t idle_total = 0;
+
+#ifdef __linux__
+  // uv_cpu_info() also reads the cpufreq file of each CPU. On some kernels
+  // that read sleeps for each CPU, which blocks the event loop for more than
+  // a second on hosts with many CPUs. The first line of /proc/stat has the
+  // times of all CPUs together.
+  FILE *proc_stat = fopen("/proc/stat", "r");
+
+  if (proc_stat == nullptr) {
+    return;
+  }
+
+  unsigned long long user, nice, sys, idle, iowait, irq;
+  int fields = fscanf(proc_stat, "cpu %llu %llu %llu %llu %llu %llu", &user,
+                      &nice, &sys, &idle, &iowait, &irq);
+  fclose(proc_stat);
+
+  if (fields != 6) {
+    return;
+  }
+
+  total = user + nice + sys + idle + irq;
+  idle_total = idle;
+#else
   uv_cpu_info_t *cpu = &cpu_stats;
   int count;
   int err = uv_cpu_info(&cpu, &count);
@@ -173,10 +199,6 @@ void MeasurementsTicker::cpu_callback() {
   if (count < 1) {
     return;
   }
-
-  uint64_t ts = uv_hrtime();
-  uint64_t total = 0;
-  uint64_t idle_total = 0;
 
   for (int i = 0; i < count; i++) {
     uv_cpu_info_t *core = cpu + i;
@@ -190,9 +212,11 @@ void MeasurementsTicker::cpu_callback() {
     idle_total += core->cpu_times.idle;
   }
 
-  double idle_avg = static_cast<double>(idle_total) / count;
-  double total_avg = static_cast<double>(total) / count;
-  double rate = 1.0 - idle_avg / total_avg;
+  uv_free_cpu_info(cpu, count);
+#endif
+
+  uint64_t ts = uv_hrtime();
+  double rate = 1.0 - static_cast<double>(idle_total) / total;
 
   if (rate < 0.0 || isinf(rate) || isnan(rate)) {
     rate = 0.0;
@@ -206,8 +230,6 @@ void MeasurementsTicker::cpu_callback() {
       ++it;
     }
   };
-
-  uv_free_cpu_info(cpu, count);
 };
 
 void MeasurementsTicker::ticker(uv_timer_t *handle) {
