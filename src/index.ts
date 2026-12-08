@@ -194,6 +194,24 @@ export function importCppBindingsModule(): PrivateV8CpuProfilerBindings | undefi
 export const PrivateCpuProfilerBindings: PrivateV8CpuProfilerBindings | undefined = importCppBindingsModule();
 
 class Bindings implements V8CpuProfilerBindings {
+  /**
+   * Creates the CPU profiler ahead of the first profile. Otherwise the first
+   * call to startProfiling creates it, which can take tens of milliseconds.
+   */
+  public prepare(): void {
+    if (!PrivateCpuProfilerBindings) {
+      console.log('[Profiling] Bindings not loaded, ignoring call to prepare.');
+      return;
+    }
+
+    if (typeof PrivateCpuProfilerBindings.prepare !== 'function') {
+      console.log('[Profiling] Native prepare function is not available, ignoring call to prepare.');
+      return;
+    }
+
+    return PrivateCpuProfilerBindings.prepare();
+  }
+
   public startProfiling(name: string): void {
     if (!PrivateCpuProfilerBindings) {
       console.log('[Profiling] Bindings not loaded, ignoring call to startProfiling.');

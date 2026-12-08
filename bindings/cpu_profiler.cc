@@ -282,12 +282,22 @@ public:
   std::unordered_map<std::string, SentryProfile *> active_profiles;
 
   MeasurementsTicker measurements_ticker;
-  v8::CpuProfiler *cpu_profiler;
+  v8::Isolate *isolate;
+  v8::CpuProfiler *cpu_profiler = nullptr;
 
   explicit Profiler(napi_env env, v8::Isolate *isolate)
-      : measurements_ticker(uv_default_loop()),
-        cpu_profiler(
-            v8::CpuProfiler::New(isolate, kNamingMode, GetLoggingMode())) {}
+      : measurements_ticker(uv_default_loop()), isolate(isolate) {}
+
+  // Creating the profiler with eager logging walks all compiled code, which
+  // takes tens of milliseconds, so it is created only when it is first needed.
+  v8::CpuProfiler *EnsureCpuProfiler() {
+    if (cpu_profiler == nullptr) {
+      cpu_profiler =
+          v8::CpuProfiler::New(isolate, kNamingMode, GetLoggingMode());
+      cpu_profiler->SetSamplingInterval(kSamplingInterval);
+    }
+    return cpu_profiler;
+  }
 };
 
 class SentryProfile {
@@ -365,7 +375,7 @@ void SentryProfile::Start(Profiler *profiler) {
   timestamp = timestamp_milliseconds();
 
   // Initialize the CPU Profiler
-  profiler->cpu_profiler->StartProfiling(
+  profiler->EnsureCpuProfiler()->StartProfiling(
       profile_title, v8::CpuProfilingMode::kCallerLineNumbers, true,
       v8::CpuProfilingOptions::kNoSampleLimit);
 
@@ -988,6 +998,26 @@ static napi_value StartProfiling(napi_env env, napi_callback_info info) {
   return napi_null;
 }
 
+// Prepare()
+// Creates the CPU profiler now, so the first StartProfiling call does not pay
+// for it.
+static napi_value Prepare(napi_env env, napi_callback_info info) {
+  Profiler *profiler;
+  assert(napi_get_instance_data(env, (void **)&profiler) == napi_ok);
+
+  if (!profiler) {
+    napi_throw_error(env, "NAPI_ERROR",
+                     "Prepare: Profiler is not initialized.");
+  } else {
+    profiler->EnsureCpuProfiler();
+  }
+
+  napi_value napi_null;
+  assert(napi_get_null(env, &napi_null) == napi_ok);
+
+  return napi_null;
+}
+
 // StopProfiling(string title)
 // https://v8docs.nodesource.com/node-18.2/d2/d34/classv8_1_1_cpu_profiler.html#a40ca4c8a8aa4c9233aa2a2706457cc80
 static napi_value StopProfiling(napi_env env, napi_callback_info info) {
@@ -1202,7 +1232,6 @@ napi_value Init(napi_env env, napi_value exports) {
   }
 
   Profiler *profiler = new Profiler(env, isolate);
-  profiler->cpu_profiler->SetSamplingInterval(kSamplingInterval);
 
   if (napi_set_instance_data(env, profiler, FreeAddonData, NULL) != napi_ok) {
     napi_throw_error(env, nullptr, "Failed to set instance data for profiler.");
@@ -1221,6 +1250,19 @@ napi_value Init(napi_env env, napi_value exports) {
                               start_profiling) != napi_ok) {
     napi_throw_error(env, nullptr,
                      "Failed to set startProfiling property on exports.");
+    return NULL;
+  }
+
+  napi_value prepare;
+  if (napi_create_function(env, "prepare", NAPI_AUTO_LENGTH, Prepare, exports,
+                           &prepare) != napi_ok) {
+    napi_throw_error(env, nullptr, "Failed to create prepare function.");
+    return NULL;
+  }
+
+  if (napi_set_named_property(env, exports, "prepare", prepare) != napi_ok) {
+    napi_throw_error(env, nullptr,
+                     "Failed to set prepare property on exports.");
     return NULL;
   }
 

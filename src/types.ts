@@ -42,6 +42,8 @@ export interface RawChunkCpuProfile extends BaseProfile {
 }
 
 export interface PrivateV8CpuProfilerBindings {
+  prepare?: () => void;
+
   startProfiling?: (name: string) => void;
 
   stopProfiling?(
@@ -67,6 +69,8 @@ export enum ProfileFormat {
 }
 
 export interface V8CpuProfilerBindings {
+  prepare(): void;
+
   startProfiling(name: string): void;
 
   stopProfiling(name: string, format: ProfileFormat.THREAD): RawThreadCpuProfile | null;
