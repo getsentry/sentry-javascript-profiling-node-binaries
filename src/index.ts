@@ -1,6 +1,5 @@
 /* eslint-disable no-console */
 import { familySync } from 'detect-libc';
-import { getAbi } from 'node-abi';
 import { arch as _arch, platform as _platform } from 'node:os';
 import { join, resolve } from 'node:path';
 import { env, versions } from 'node:process';
@@ -17,7 +16,7 @@ import type {
 const stdlib = familySync();
 const platform = process.env['BUILD_PLATFORM'] || _platform();
 const arch = process.env['BUILD_ARCH'] || _arch();
-const abi = getAbi(versions.node, 'node');
+const abi = versions.modules;
 const identifier = [platform, arch, stdlib, abi].filter(c => c !== undefined && c !== null).join('-');
 
 /**
