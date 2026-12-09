@@ -114,6 +114,7 @@ describe('Bindings', () => {
 
   describe('Profiler bindings', () => {
     test('exports profiler binding methods', () => {
+      expect(typeof CpuProfilerBindings['prepare']).toBe('function');
       expect(typeof CpuProfilerBindings['startProfiling']).toBe('function');
       expect(typeof CpuProfilerBindings['stopProfiling']).toBe('function');
     });
@@ -374,6 +375,30 @@ describe('Bindings', () => {
 
       if (!profile) fail('Profile is null');
       expect(profile.resources.length).toBe(0);
+    });
+
+    test('profiles a program after prepare', async () => {
+      CpuProfilerBindings.prepare();
+      CpuProfilerBindings.prepare();
+
+      const profile = await profiled('profiled-program', async () => {
+        await wait(100);
+      });
+
+      if (!profile) fail('Profile is null');
+
+      assertValidSamplesAndStacks(profile.stacks, profile.samples);
+    });
+
+    test('does not crash if the native prepare function is not available', () => {
+      const original = PrivateCpuProfilerBindings.prepare;
+      PrivateCpuProfilerBindings.prepare = undefined;
+
+      expect(() => {
+        CpuProfilerBindings.prepare();
+      }).not.toThrow();
+
+      PrivateCpuProfilerBindings.prepare = original;
     });
 
     test('does not crash if the native startProfiling function is not available', async () => {
