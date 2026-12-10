@@ -1,3 +1,13 @@
+## 2.5.0
+
+### New Features ✨
+
+- Create the CPU profiler on first use instead of at import by @sergical with @sentry-junior in [#48](https://github.com/getsentry/sentry-javascript-profiling-node-binaries/pull/48)
+
+### Internal Changes 🔧
+
+- Read the Node ABI from process.versions.modules by @sergical with @sentry-junior in [#49](https://github.com/getsentry/sentry-javascript-profiling-node-binaries/pull/49)
+
 ## 2.4.6
 
 ### Bug Fixes 🐛
